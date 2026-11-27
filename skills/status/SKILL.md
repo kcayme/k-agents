@@ -11,7 +11,7 @@ $ARGUMENTS
 1. **Ticket.** From the arguments; otherwise the ticket key in the current branch name (`git branch --show-current`); otherwise ask.
 2. **Folder.** `~/.claude/k-agents/<owner>/<repo>/<ticket-key>/` (`$CLAUDE_CONFIG_DIR` in place of `~/.claude` if it's set; `<owner>/<repo>` from `git remote get-url origin`, or the main checkout's directory name if there's no remote; GitHub issues use `gh-<n>`). Not found → list the ticket folders under `<owner>/<repo>/` and ask which one.
 3. **Read** `plan.md` (header, ACs, commit plan) and `log.md` in full. Either can be missing; say so.
-4. **Branch.** From the plan header's `Worktree:` and `Branch:` (or `git worktree list` matching the ticket key), run in that worktree: `git log origin/<default>..HEAD --oneline`, `git diff --stat origin/<default>...HEAD`, and `git status --short` (uncommitted docs). Worktree gone → say so and use the log alone.
+4. **Branch.** From the plan header's `Worktree:` and `Branch:` (or `git worktree list` matching the ticket key), run in that worktree: `git log <base>..HEAD --oneline`, `git diff --stat <base>...HEAD`, and `git status --short` (uncommitted docs), where `<base>` is the plan header's `Base:` branch when it's stacked, else `origin/<default>`. Mention the `Related plans:` and whether it's stacked. Worktree gone → say so and use the log alone.
 5. **Answer** the question asked. With no specific question, give:
    - status: the latest log entry's agent, phase, and state (done / stopped / waiting), and the verdict
    - what changed: commits and files, and each AC's status against the plan

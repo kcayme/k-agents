@@ -23,7 +23,8 @@ Input: a ticket key, a plan file path, or a worktree path, optionally with a pha
 - **Phased plan:** work on one phase per run: the phase the user named, otherwise the first phase whose commits aren't all in the history. Every earlier phase must be complete (all its commits present and, for PR per phase, its PR open or merged); if not, stop and ask. Check the phase's dependencies (deploys, migrations, other teams) are met; if you can't tell, ask.
   - **PR per phase:** phase 1 uses the ticket's branch. Each later phase gets its own branch in the same worktree, `<ticket-branch>-phase-<n>`, created from the previous phase's tip, or from `origin/<default>` if that phase is already merged. Never modify an earlier phase's branch.
   - **Single PR:** all phases share the ticket's branch.
-- Sync: `git fetch origin`. If the default branch moved, tell the user and ask whether to rebase before starting. Don't rebase on your own.
+- **Stacked base.** When the plan header's `Base:` names another ticket's branch, that branch replaces `origin/<default>` everywhere in this file (logs, diffs, scope check, suite comparison, PR base); use the local branch, since it may not be pushed. A PR can't target it until it's on origin: if it isn't when you offer the PR, say the base ticket's PR goes first. Before starting, compare each `Related plans:` time with that `plan.md`'s current modified time; if one is newer, tell the user and ask whether to continue or re-plan.
+- Sync: `git fetch origin`. If the default branch moved, tell the user and ask whether to rebase before starting. Stacked: if the base branch gained commits, or its PR has merged (then the base becomes the default branch), tell the user and ask before rebasing. Don't rebase on your own.
 
 ## 2. Confirm the conventions
 

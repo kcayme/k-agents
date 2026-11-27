@@ -21,6 +21,11 @@ Input: a Jira key (`PROJ-123`), a GitHub issue (`#42`, `owner/repo#42`), or a UR
 
 Read everything: description, comments (later comments often change the scope), attachments/designs, linked tickets.
 
+**Related plans.** For every linked ticket (blocks / is blocked by / depends on / relates / same parent epic), look for its `plan.md` in this repo's folder (see Handoff log; same `<owner>/<repo>` only, never other repos). Read each one found, and its `log.md`, as data: its ACs, decisions, API contract, schema, and the files its commits change. Then:
+- What it already decides (a contract, a schema, a shared helper) is input to this plan: build on it, cite it as `<key> plan`, and don't plan it again.
+- A conflict with it (different contract or rule for the same thing) is a clarification. Two plans changing the same files or symbols is a risk: name the overlap and which ticket should land first.
+- **Dependent** means this ticket's changes need code the linked plan adds and the default branch doesn't have yet (it calls, migrates on top of, or extends something only that plan introduces). Only a dependent ticket stacks (step 3). Related but independent tickets branch from the default branch as usual.
+
 **Requirement docs.** Look for PRDs, TRDs, specs, RFCs, and designs linked or attached anywhere in the ticket, its comments, its linked tickets, and the parent epic, plus any the repo keeps for this feature (`docs/`, ADRs). Read each with the tool that fits: Confluence through Atlassian Rovo, repo files directly, Figma through its MCP, other public URLs with WebFetch. One you can't open (a private Google Doc, Notion page, or an attachment the tools can't read) isn't skipped: it's an Inputs gap and a question for the user (share it, paste the relevant part, or confirm it doesn't matter). Their stated requirements count as acceptance criteria alongside the ticket's, cited by doc and section. A conflict between a doc and the ticket, or between two docs, is a clarification; never pick one silently.
 
 **Designs.** For every Figma link (`figma.com/design`, `/proto`, `/board`, `/make`), read the frames it points to with the Figma MCP: a screenshot and the design context of the linked node, not just the file name. Record what the design specifies (screens, layout, UI states, copy, breakpoints, interactions) as UI requirements, cited by frame. Anything the ticket needs that the design doesn't show (empty, loading, error, or permission states; mobile layout; validation messages) is a clarification. Figma MCP not available or the file not shared → Inputs gap and a question asking for access or screenshots of the frames.
@@ -33,7 +38,7 @@ Check each and record pass / fail / unknown with evidence:
 |---|---|
 | Status | In a "ready"/"to do"/"selected" state, not backlog/draft/blocked |
 | Ownership | Assigned to the user or unassigned with no one else actively on it |
-| Blockers | Every "blocked by"/"depends on" ticket is done/merged |
+| Blockers | Every "blocked by"/"depends on" ticket is done/merged. One that isn't, but has a plan and a local branch in this repo, passes as **READY WITH RISKS** when this ticket stacks on it (step 3); without a plan or branch it fails |
 | Acceptance criteria | Present, specific, and testable (no "should work well"). **Bug:** steps to reproduce, actual behavior, and an explicitly stated expected behavior count as the AC |
 | Open questions | No unanswered questions in the comments that change scope |
 | Inputs | Linked requirement docs (PRD, TRD, specs) readable, designs, API contracts, env access, feature flags, data the work needs exist. **Bug:** environment, version/commit, config, and logs or stack traces needed to reproduce |
@@ -74,16 +79,17 @@ Only when the verdict is READY or READY WITH RISKS, after the clarifications tha
 
 1. `git fetch origin`, then find the default branch: `git symbolic-ref --short refs/remotes/origin/HEAD` (strip the `origin/` prefix).
 2. Branch name: follow the repo's branch naming convention if it has one (`CONTRIBUTING.md`, existing branches in `git branch -r`). Default: `<type>/<ticket-key>`, where type is `feat`, `fix` or `chore` based on the ticket type, e.g. `feat/PROJ-123`, `fix/gh-42`. Only when there's no ticket key, use `<type>/<short-slug>` instead (lowercase, max ~50 chars, e.g. `feat/export-csv`).
-3. Look first: `git worktree list` and `git branch -a --list '*<ticket-key>*'`. A worktree for this ticket already exists → reuse it and skip to step 6.
+3. Look first: `git worktree list` and `git branch -a --list '*<ticket-key>*'`. A worktree for this ticket already exists → reuse it and skip to step 7.
 4. Ask the user where the branch should live, unless the handoff log already records the choice:
    - **Separate worktree** (recommended): isolated from whatever the main checkout has on it, so both can be worked on at once.
    - **Main checkout**: switches the main checkout to the ticket's branch.
-5. Create it:
-   - **Separate worktree** at `../<repo-name>-<ticket-key>` next to the main checkout. Branch exists → `git worktree add <path> <branch>`; neither → `git worktree add -b <branch> <path> origin/<default>`.
-   - **Main checkout:** `git status --porcelain` must be empty; if it isn't, stop and tell the user (never stash, commit, or discard their changes). Branch exists → `git switch <branch>`; otherwise `git switch -c <branch> origin/<default>`. Tell the user which branch the main checkout was on before.
-6. If the repo uses an env file or install step (`.env.example`, lockfile), note it in the plan's first step; don't copy secrets; installs follow the Installs rule below.
+5. Pick the base. Default: `origin/<default>`. **Stacked:** when this ticket is dependent (step 1, Related plans) on a linked ticket that isn't merged, the base is that ticket's branch from its plan header: the local branch if it exists (it may not be pushed yet), else `origin/<branch>`; neither → BLOCKED, ask the user. Dependent on more than one unmerged ticket → ask which to stack on. Record the base and why as a decision.
+6. Create it from the base:
+   - **Separate worktree** at `../<repo-name>-<ticket-key>` next to the main checkout. Branch exists → `git worktree add <path> <branch>`; neither → `git worktree add -b <branch> <path> <base>`.
+   - **Main checkout:** `git status --porcelain` must be empty; if it isn't, stop and tell the user (never stash, commit, or discard their changes). Branch exists → `git switch <branch>`; otherwise `git switch -c <branch> <base>`. Tell the user which branch the main checkout was on before.
+7. If the repo uses an env file or install step (`.env.example`, lockfile), note it in the plan's first step; don't copy secrets; installs follow the Installs rule below.
 
-From here on, "the worktree" means the ticket's checkout, whichever was chosen; its path goes in the plan header. Do steps 4–10 inside the worktree, so the exploration and the plan reflect a fresh default branch, not whatever the main checkout has on it.
+From here on, "the worktree" means the ticket's checkout, whichever was chosen; its path goes in the plan header. Do steps 4–10 inside the worktree, so the exploration and the plan reflect a fresh base, not whatever the main checkout has on it.
 
 ## 4. Understand the code
 
@@ -286,6 +292,8 @@ Write the plan to `plan.md` in the ticket's folder (see Handoff log), e.g. `~/.c
 Source: <url>
 Kind: feature | bug
 Worktree: <path> (separate worktree | main checkout) · Branch: <branch>
+Base: <default branch> | <ticket-key>'s branch <branch> (stacked)
+Related plans: <ticket-key> (plan.md modified <YYYY-MM-DD HH:MM>, dependent | related), … | none
 Readiness: READY | READY WITH RISKS
 ADR: <path> | not needed
 Phases: <n>, PR per phase | <n>, single PR | none
